@@ -29,9 +29,17 @@ type Guard struct {
 
 // NewGuard creates a new security guard
 func NewGuard() *Guard {
+	trusted := make(map[string]bool, len(TrustedRepos))
+	for k, v := range TrustedRepos {
+		trusted[k] = v
+	}
+	policy := make(map[string][3]string, len(InstallPolicy))
+	for k, v := range InstallPolicy {
+		policy[k] = v
+	}
 	return &Guard{
-		trustedRepos: TrustedRepos,
-		policy:       InstallPolicy,
+		trustedRepos: trusted,
+		policy:       policy,
 	}
 }
 
@@ -155,10 +163,17 @@ func (g *Guard) FormatScanReport(result *ScanResult) string {
 
 // AddTrustedRepo adds a repository to the trusted list
 func (g *Guard) AddTrustedRepo(repo string) {
-	g.trustedRepos[repo] = true
+	if canonical := extractCanonicalRepo(repo); canonical != "" {
+		g.trustedRepos[canonical] = true
+		return
+	}
+	g.trustedRepos[strings.ToLower(strings.TrimSpace(repo))] = true
 }
 
 // IsTrustedRepo checks if a repository is trusted
 func (g *Guard) IsTrustedRepo(repo string) bool {
-	return g.trustedRepos[repo]
+	if canonical := extractCanonicalRepo(repo); canonical != "" {
+		return g.trustedRepos[canonical]
+	}
+	return g.trustedRepos[strings.ToLower(strings.TrimSpace(repo))]
 }
